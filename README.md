@@ -8,7 +8,7 @@ Typed Node.js client for the [TestRail API (v2)](https://support.testrail.com/hc
 npm install testrailjs
 ```
 
-Needs Node.js 22.22.2+, 24.15+ or 26+. Works with `import` and `require`.
+Needs Node.js 22.22.2+, 24.15+ or 26+. Works with `import` and `require`. TypeScript projects that compile to CommonJS need `module` set to `node20` or `nodenext`.
 
 ## Use
 
@@ -36,8 +36,8 @@ await testrail.runs.closeRun(run.id);
 | Option | Default | |
 |---|---|---|
 | `url`, `user`, `apiKey` | required | `apiKey` can also be a password |
-| `timeoutMs` | `30000` | Limit for each request |
-| `maxRetries` | `3` | Retries when TestRail's rate limit is hit (HTTP 429) |
+| `timeoutMs` | `30000` | Limit for each request, not counting retry waits |
+| `maxRetries` | `3` | Retries when TestRail's rate limit is hit (HTTP 429). Each wait is at most about 2 minutes |
 | `allowInsecureHttp` | `false` | Allow `http://`, which sends credentials unencrypted |
 | `fetch` | global `fetch` | Replacement, e.g. for a proxy |
 
@@ -62,16 +62,18 @@ await testrail.list('get_milestones/1', 'milestones'); // the second argument na
 await testrail.post('add_milestone/1', { name: 'Release 2.0' });
 ```
 
-Attachments are not supported.
+Do not build these paths from untrusted input; pass filters as the last argument. Attachments are not supported.
 
 ### Filters and paging
 
-Filters go in the last argument. Arrays become comma-separated lists, and booleans become 1 or 0.
+Filters go in the last argument. Arrays become comma-separated lists, and booleans become 1 or 0. Values are encoded for you.
 
 ```ts
 await testrail.cases.getCases(1, { suite_id: 2, priority_id: [3, 4] }); // every page
 await testrail.cases.getCases(1, { suite_id: 2, limit: 50, offset: 100 }); // only this page
 ```
+
+TestRail limits the page size, so one page can hold fewer items than your `limit`. To get everything, leave out both `limit` and `offset`.
 
 ### Errors
 
@@ -79,12 +81,24 @@ An unsuccessful response throws a `TestRailError` with `status` and `body`. Netw
 
 ## Upgrade from 0.0.x
 
+**0.0.x turned off TLS certificate checks for your whole process.** When you upgrade:
+
+- Change your TestRail password or API key, and any other secret the same process sent over HTTPS, if you ran 0.0.x on a network you do not fully trust.
+- Remove 0.0.x everywhere, and any `NODE_TLS_REJECT_UNAUTHORIZED=0` of your own. Either one turns the checks off for this version too.
+- Delete old `nKindler.log` files. They hold error responses from TestRail.
+
+What changed:
+
 - Create a client with `new TestRail({ ... })` or `TestRail.fromEnv()`. The module itself no longer has `cases`, `runs` and so on.
-- **TLS certificates are now verified.** 0.0.x turned verification off for your whole process.
+- TLS certificates are verified, and `http://` addresses need `allowInsecureHttp`.
+- IDs must be numbers. Strings such as `'123'` throw a `TypeError`.
 - Methods return parsed objects, not JSON strings: remove your `JSON.parse`.
 - `getCases(projectId, suiteId, sectionId, filters)` is now `getCases(projectId, { suite_id, section_id, ...filters })`.
 - `addResults` and `addResultsForCases` take the array itself, not `{ results: [...] }`.
 - List methods return every page unless you pass `limit` or `offset`.
+- Filter values are encoded, so do not encode them yourself.
+- Redirects are reported as errors, not followed.
+- Methods return native promises: use `.catch()` and `.finally()` instead of Q's `.fail()` and `.fin()`.
 - Errors are `TestRailError` objects, not the string `received non-200 response`.
 - Nothing is logged, and `nKindler.log` is no longer written.
 - Fixed: `updateCase` always failed, `addResultForCase` called the wrong endpoint, and the section filter in `getCases` was ignored.

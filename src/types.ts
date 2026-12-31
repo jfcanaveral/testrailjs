@@ -44,18 +44,15 @@ export interface Test extends Entity {
   status_id: number;
 }
 
-/** Request body fields, sent as they are. See the TestRail API reference. */
-export type Fields = Record<string, unknown>;
+// `any` rather than `unknown`, so that values typed with an interface are accepted.
 
-export type FilterValue = string | number | boolean | readonly (string | number)[] | undefined;
+/** Request body fields, sent as they are. See the TestRail API reference. */
+export type Fields = Record<string, any>;
 
 /**
- * Query filters. Arrays are sent comma-separated and booleans as 1 or 0.
+ * Query filters: strings, numbers, booleans (sent as 1 or 0) or non-empty
+ * arrays (sent comma-separated). Undefined filters are skipped.
  * Without `limit` or `offset`, list methods fetch every page. With either one,
  * they make a single request and return only that page.
  */
-export interface Filters {
-  limit?: number;
-  offset?: number;
-  [filter: string]: FilterValue;
-}
+export type Filters = Record<string, any> & { limit?: number; offset?: number };

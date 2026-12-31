@@ -2,6 +2,8 @@ import type { Fields, Filters } from './types.js';
 
 const API = 'index.php?/api/v2/';
 const MAX_RETRY_DELAY_MS = 120_000;
+const RETRY_JITTER_MS = 1000;
+const MAX_PAGES = 10_000;
 
 export interface ClientOptions {
   /** Address of the TestRail instance, e.g. `https://example.testrail.io`. */
@@ -9,7 +11,7 @@ export interface ClientOptions {
   user: string;
   /** API key (recommended) or password. */
   apiKey: string;
-  /** Time limit for each request in milliseconds. Default 30000. */
+  /** Time limit for each request in milliseconds, not counting retry waits. Default 30000. */
   timeoutMs?: number;
   /** How often to retry a rate-limited (429) request. Default 3. */
   maxRetries?: number;
@@ -44,11 +46,13 @@ export class Http {
     const { url, user, apiKey } = options;
     if (!url || !user || !apiKey) throw new TypeError('url, user and apiKey are required');
 
-    const { protocol, username, password, search, hash } = new URL(url);
+    // The error from new URL() repeats its input, which may hold a credential.
+    if (!URL.canParse(url)) throw new TypeError('url is not a valid URL');
+    const { protocol, username, password } = new URL(url);
     if (protocol !== 'https:' && !(protocol === 'http:' && options.allowInsecureHttp)) {
       throw new TypeError('url must use https (or http with allowInsecureHttp)');
     }
-    if (username || password || search || hash) {
+    if (username || password || /[?#]/.test(url)) {
       throw new TypeError('url must not contain credentials, a query or a fragment');
     }
 
@@ -59,7 +63,7 @@ export class Http {
     this.#fetch = options.fetch ?? globalThis.fetch;
   }
 
-  get<T>(path: string, filters?: Filters): Promise<T> {
+  async get<T>(path: string, filters?: Filters): Promise<T> {
     return this.#send('GET', path + query(filters)) as Promise<T>;
   }
 
@@ -82,6 +86,9 @@ export class Http {
       if (next !== undefined && seen.has(next)) {
         throw new TestRailError(`TestRail repeated the page ${next}`, 200, page);
       }
+      if (next !== undefined && seen.size >= MAX_PAGES) {
+        throw new TestRailError(`TestRail returned more than ${MAX_PAGES} pages`, 200, page);
+      }
     }
     return items;
   }
@@ -100,7 +107,7 @@ export class Http {
 
       if (response.status === 429 && attempt < this.#maxRetries) {
         const delay = retryDelay(response.headers.get('retry-after'), attempt);
-        if (delay <= MAX_RETRY_DELAY_MS) {
+        if (delay !== undefined) {
           await new Promise((resolve) => setTimeout(resolve, delay));
           continue;
         }
@@ -123,7 +130,7 @@ export class Http {
 /** Checks an ID before it goes into a path. */
 export function id(value: number): number {
   if (!Number.isSafeInteger(value) || value <= 0) {
-    throw new TypeError(`Expected a positive integer ID, got ${String(value)}`);
+    throw new TypeError(`Expected a positive integer ID, got ${typeof value} ${String(value)}`);
   }
   return value;
 }
@@ -149,16 +156,23 @@ function query(filters: Filters = {}): string {
   let result = '';
   for (const [name, value] of Object.entries(filters)) {
     if (value === undefined) continue;
-    const values = Array.isArray(value) ? value : [typeof value === 'boolean' ? Number(value) : value];
+    const values: unknown[] = Array.isArray(value) ? value : [typeof value === 'boolean' ? Number(value) : value];
+    if (values.length === 0 || !values.every((v) => typeof v === 'string' || Number.isFinite(v))) {
+      throw new TypeError(`Filter ${name} must be a string, number, boolean or non-empty list of strings or numbers`);
+    }
     // TestRail paths already follow a "?", so every filter starts with "&".
     result += `&${encodeURIComponent(name)}=${values.map((v) => encodeURIComponent(String(v))).join(',')}`;
   }
   return result;
 }
 
-function retryDelay(retryAfter: string | null, attempt: number): number {
+/** Milliseconds to wait, or undefined if the server asks for longer than the limit. */
+function retryDelay(retryAfter: string | null, attempt: number): number | undefined {
   const seconds = retryAfter ? Number(retryAfter) : NaN;
-  return seconds >= 0 ? seconds * 1000 : 1000 * 2 ** attempt;
+  const delay = seconds >= 0 ? seconds * 1000 : Math.min(1000 * 2 ** attempt, MAX_RETRY_DELAY_MS);
+  if (delay > MAX_RETRY_DELAY_MS) return undefined;
+  // Spread out clients that were limited together, but never retry early.
+  return delay + Math.random() * RETRY_JITTER_MS;
 }
 
 function parse(text: string): { json: boolean; body: unknown } {

@@ -77,10 +77,10 @@ const results = (http: Http) => ({
   addResultForCase: async (runId: number, caseId: number, fields: Fields) =>
     http.post<Result>(`add_result_for_case/${id(runId)}/${id(caseId)}`, fields),
   /** Each entry needs a `test_id`. */
-  addResults: async (runId: number, entries: Fields[]) =>
+  addResults: async (runId: number, entries: readonly Fields[]) =>
     itemsOf<Result>(await http.post(`add_results/${id(runId)}`, { results: entries }), 'results'),
   /** Each entry needs a `case_id`. */
-  addResultsForCases: async (runId: number, entries: Fields[]) =>
+  addResultsForCases: async (runId: number, entries: readonly Fields[]) =>
     itemsOf<Result>(await http.post(`add_results_for_cases/${id(runId)}`, { results: entries }), 'results'),
 });
 

@@ -18,7 +18,10 @@
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "check:package": "npm run build && node scripts/check-package.mjs",
+    "release": "npm run release:check && npm publish",
+    "release:check": "npm run typecheck && npm test && npm run check:package",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
