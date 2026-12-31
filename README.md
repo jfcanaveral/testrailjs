@@ -2,6 +2,8 @@
 
 Typed Node.js client for the [TestRail API (v2)](https://support.testrail.com/hc/en-us/articles/7077083596436-Introduction-to-the-TestRail-API). No runtime dependencies.
 
+Version 1.0.0 is tested against simulated servers, not a live TestRail instance. Please [open an issue](https://github.com/jfcanaveral/testrailjs/issues) if something doesn't match.
+
 ## Install
 
 ```sh
