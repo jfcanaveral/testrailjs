@@ -10,7 +10,7 @@ Version 1.0.0 is tested against simulated servers, not a live TestRail instance.
 npm install testrailjs
 ```
 
-Needs Node.js 22.13 or later. Works with `import` and `require`. TypeScript projects that compile to CommonJS need `module` set to `node20` or `nodenext`.
+Needs Node.js 22.13 or later. Works with `import` and `require`, and in Jest without extra setup.
 
 ## Use
 

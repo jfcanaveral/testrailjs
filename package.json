@@ -1,8 +1,8 @@
 {
   "name": "testrailjs",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Typed Node.js client for the TestRail API (v2), with no runtime dependencies",
-  "type": "module",
+  "type": "commonjs",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
