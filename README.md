@@ -8,7 +8,7 @@ Typed Node.js client for the [TestRail API (v2)](https://support.testrail.com/hc
 npm install testrailjs
 ```
 
-Needs Node.js 22.22.2+, 24.15+ or 26+. Works with `import` and `require`. TypeScript projects that compile to CommonJS need `module` set to `node20` or `nodenext`.
+Needs Node.js 22.13 or later. Works with `import` and `require`. TypeScript projects that compile to CommonJS need `module` set to `node20` or `nodenext`.
 
 ## Use
 
