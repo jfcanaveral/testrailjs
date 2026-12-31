@@ -27,7 +27,8 @@ try {
   );
   run('npm', ['install', '--offline', '--no-audit', '--no-fund', '--ignore-scripts', `./${packed.filename}`]);
   run(process.execPath, ['esm.mjs']);
-  run(process.execPath, ['cjs.cjs']);
+  // Jest cannot load an ES module with require. Node with this flag cannot either, so this catches it.
+  run(process.execPath, ['--no-experimental-require-module', 'cjs.cjs']);
   run(process.execPath, [
     join(root, 'node_modules/typescript/bin/tsc'),
     '--noEmit', '--strict', '--module', 'nodenext', '--target', 'es2023', 'types.mts',

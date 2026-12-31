@@ -15,6 +15,7 @@ Node.js client for the TestRail API v2, published on npm as `testrailjs`.
 - `tests/client.test.ts`: Vitest with a stubbed `fetch`. `tests/server.test.ts`: the same client against local HTTP servers. No TestRail server needed.
 
 ## Conventions
+- The build output is CommonJS (`"type": "commonjs"`), because Jest cannot load an ES module package by default. The package check guards this.
 - No runtime dependencies. Dev dependencies are pinned to exact versions.
 - Never turn off TLS verification, and never send credentials to a host other than the configured one.
 - Retry only HTTP 429. Other failed writes may already have been saved.
